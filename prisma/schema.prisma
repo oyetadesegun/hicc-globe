@@ -1,0 +1,477 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Attendance {
+  id                                Int               @id @default(autoincrement())
+  userId                            Int               @map("user_id")
+  attendanceDate                    DateTime          @map("attendance_date")
+  serviceType                       ServiceType       @map("service_type")
+  smallGroupId                      Int?              @map("small_group_id")
+  eventId                           Int?              @map("event_id")
+  markedBy                          Int               @map("marked_by")
+  createdAt                         DateTime          @default(now()) @map("created_at")
+
+  event                             ChurchEvent?      @relation(fields: [eventId], references: [id])
+  marker                            User              @relation("attendance_marked_byToUser", fields: [markedBy], references: [id])
+  smallGroup                        SmallGroup?       @relation(fields: [smallGroupId], references: [id])
+  user                              User              @relation("attendance_user_idToUser", fields: [userId], references: [id])
+
+  @@map("attendance")
+}
+
+model ChatConversation {
+  id                Int                 @id @default(autoincrement())
+  createdAt         DateTime            @default(now()) @map("created_at")
+  chatMessages      ChatMessage[]
+  chatParticipants  ChatParticipant[]
+
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id                 Int                @id @default(autoincrement())
+  conversationId     Int                @map("conversation_id")
+  senderId           Int                @map("sender_id")
+  message            String
+  isRead             Boolean            @default(false) @map("is_read")
+  sentAt             DateTime           @default(now()) @map("sent_at")
+  conversation       ChatConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender             User               @relation(fields: [senderId], references: [id])
+
+  @@map("chat_messages")
+}
+
+model ChatParticipant {
+  id                 Int                @id @default(autoincrement())
+  conversationId     Int                @map("conversation_id")
+  userId             Int                @map("user_id")
+  conversation       ChatConversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@map("chat_participants")
+}
+
+model Comment {
+  id                Int              @id @default(autoincrement())
+  userId            Int              @map("user_id")
+  prayerRequestId   Int?             @map("prayer_request_id")
+  testimonyId       Int?             @map("testimony_id")
+  comment           String
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  prayerRequest     PrayerRequest?   @relation(fields: [prayerRequestId], references: [id], onDelete: Cascade)
+  testimony         Testimony?       @relation(fields: [testimonyId], references: [id], onDelete: Cascade)
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Community {
+  id               Int                @id @default(autoincrement())
+  name             String             @unique
+  description      String?
+  location         String?
+  headId           Int?               @map("head_id")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  head             User?              @relation(fields: [headId], references: [id])
+  smallGroups      SmallGroup[]
+  userCommunities  UserCommunity[]
+
+  @@map("communities")
+}
+
+model Department {
+  id               Int                @id @default(autoincrement())
+  name             String             @unique
+  description      String?
+  headId           Int?               @map("head_id")
+  assistantHeadId  Int?               @map("assistant_head_id")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  head             User?              @relation("department_head", fields: [headId], references: [id])
+  assistantHead    User?              @relation("department_assistant_head", fields: [assistantHeadId], references: [id])
+  events           ChurchEvent[]
+  subDepartments   SubDepartment[]
+  members          UserDepartment[]
+
+  @@map("departments")
+}
+
+model EventAttendee {
+  id           Int      @id @default(autoincrement())
+  eventId      Int      @map("event_id")
+  userId       Int      @map("user_id")
+  signedUpAt   DateTime @default(now()) @map("signed_up_at")
+  attended     Boolean  @default(false)
+  event        ChurchEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("event_attendees")
+}
+
+model ChurchEvent {
+  id                 Int                      @id @default(autoincrement())
+  title              String
+  description        String?
+  eventDate          DateTime                 @map("event_date")
+  eventTime          String?                  @map("event_time")
+  location           String?
+  eventType          EventType                @map("event_type")
+  createdBy          Int                      @map("created_by")
+  createdAt          DateTime                 @default(now()) @map("created_at")
+  departmentId       Int?                     @map("department_id")
+  isRecurring        Boolean                  @default(false) @map("is_recurring")
+  subDepartmentId    Int?                     @map("sub_department_id")
+  monthlyDay         Day?                     @map("monthly_day")
+  monthlyOccurrence  MonthlyOccurrence?       @map("monthly_occurrence")
+  recurrenceType     RecurrenceType?          @map("recurrence_type")
+  recurringDays      Day[]                    @map("recurring_days")
+  
+  attendance         Attendance[]
+  eventAttendees     EventAttendee[]
+  creator            User                     @relation(fields: [createdBy], references: [id])
+  department         Department?              @relation(fields: [departmentId], references: [id])
+  subDepartment      SubDepartment?          @relation(fields: [subDepartmentId], references: [id])
+
+  @@map("events")
+}
+
+model Like {
+  id                Int              @id @default(autoincrement())
+  userId            Int              @map("user_id")
+  prayerRequestId   Int?             @map("prayer_request_id")
+  testimonyId       Int?             @map("testimony_id")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  prayerRequest     PrayerRequest?   @relation(fields: [prayerRequestId], references: [id], onDelete: Cascade)
+  testimony         Testimony?       @relation(fields: [testimonyId], references: [id], onDelete: Cascade)
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, prayerRequestId])
+  @@unique([userId, testimonyId])
+  @@map("likes")
+}
+
+model MessageRecipient {
+  id         Int       @id @default(autoincrement())
+  messageId  Int       @map("message_id")
+  userId     Int       @map("user_id")
+  isRead     Boolean   @default(false) @map("is_read")
+  readAt     DateTime? @map("read_at")
+  message    Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("message_recipients")
+}
+
+model Message {
+  id                 Int                  @id @default(autoincrement())
+  subject            String
+  content            String
+  senderId           Int                  @map("sender_id")
+  recipientType      RecipientType        @map("recipient_type")
+  recipientId        Int?                 @map("recipient_id")
+  sentAt             DateTime             @default(now()) @map("sent_at")
+  recipients         MessageRecipient[]
+  sender             User                 @relation(fields: [senderId], references: [id])
+
+  @@map("messages")
+}
+
+model PrayerRequest {
+  id          Int        @id @default(autoincrement())
+  userId      Int        @map("user_id")
+  title       String
+  content     String
+  isPublic    Boolean    @default(true) @map("is_public")
+  isAnswered  Boolean    @default(false) @map("is_answered")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  comments    Comment[]
+  likes       Like[]
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shares      Share[]
+
+  @@map("prayer_requests")
+}
+
+model Sermon {
+  id                               Int       @id @default(autoincrement())
+  title                            String
+  description                      String?
+  videoUrl                         String?   @map("video_url")
+  audioUrl                         String?   @map("audio_url")
+  scriptureReference               String?   @map("scripture_reference")
+  preacherId                       Int       @map("preacher_id")
+  datePreached                     DateTime? @map("date_preached")
+  createdAt                        DateTime  @default(now()) @map("created_at")
+  createdBy                        Int       @map("created_by")
+  creator                          User       @relation("sermons_created_byToUser", fields: [createdBy], references: [id])
+  preacher                         User       @relation("sermons_preacher_idToUser", fields: [preacherId], references: [id])
+
+  @@map("sermons")
+}
+
+model Share {
+  id                Int              @id @default(autoincrement())
+  userId            Int              @map("user_id")
+  prayerRequestId   Int?             @map("prayer_request_id")
+  testimonyId       Int?             @map("testimony_id")
+  sharedAt          DateTime         @default(now()) @map("shared_at")
+  prayerRequest     PrayerRequest?   @relation(fields: [prayerRequestId], references: [id], onDelete: Cascade)
+  testimony         Testimony?       @relation(fields: [testimonyId], references: [id], onDelete: Cascade)
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("shares")
+}
+
+model SmallGroup {
+  id                                          Int                 @id @default(autoincrement())
+  name                                        String
+  description                                 String?
+  meetingDay                                  Day?                @map("meeting_day")
+  meetingTime                                 String?             @map("meeting_time")
+  meetingLocation                             String?             @map("meeting_location")
+  communityId                                 Int                 @map("community_id")
+  headId                                      Int?                @map("head_id")
+  assistantHeadId                             Int?                @map("assistant_head_id")
+  createdAt                                   DateTime            @default(now()) @map("created_at")
+  attendance                                  Attendance[]
+  assistantHead                               User?               @relation("small_groups_assistant_head_idToUser", fields: [assistantHeadId], references: [id])
+  community                                   Community           @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  head                                        User?               @relation("small_groups_head_idToUser", fields: [headId], references: [id])
+  members                                     UserSmallGroup[]
+
+  @@unique([name, communityId])
+  @@map("small_groups")
+}
+
+model SubDepartment {
+  id                   Int                    @id @default(autoincrement())
+  name                 String
+  description          String?
+  departmentId         Int                    @map("department_id")
+  headId               Int?                   @map("head_id")
+  assistantHeadId      Int?                   @map("assistant_head_id")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  events               ChurchEvent[]
+  department           Department             @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  head                 User?                  @relation("sub_department_head", fields: [headId], references: [id])
+  assistantHead        User?                  @relation("sub_department_assistant_head", fields: [assistantHeadId], references: [id])
+  members              UserSubDepartment[]
+
+  @@unique([name, departmentId])
+  @@map("sub_departments")
+}
+
+model Testimony {
+  id         Int        @id @default(autoincrement())
+  userId     Int        @map("user_id")
+  title      String
+  content    String
+  isPublic   Boolean    @default(true) @map("is_public")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  comments   Comment[]
+  likes      Like[]
+  shares     Share[]
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("testimonies")
+}
+
+model UserCommunity {
+  userId       Int         @map("user_id")
+  communityId  Int         @map("community_id")
+  joinedAt     DateTime    @default(now()) @map("joined_at")
+  community    Community   @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, communityId])
+  @@map("user_communities")
+}
+
+model UserDepartment {
+  userId        Int         @map("user_id")
+  departmentId  Int         @map("department_id")
+  joinedAt      DateTime    @default(now()) @map("joined_at")
+  department    Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, departmentId])
+  @@map("user_departments")
+}
+
+model UserEvent {
+  id         Int                  @id @default(autoincrement())
+  userId     Int                  @map("user_id")
+  eventType  UserEventType        @map("event_type")
+  eventDate  DateTime             @map("event_date")
+  isPublic   Boolean              @default(true) @map("is_public")
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @updatedAt @map("updated_at")
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_events")
+}
+
+model UserSmallGroup {
+  userId        Int          @map("user_id")
+  smallGroupId  Int          @map("small_group_id")
+  joinedAt      DateTime     @default(now()) @map("joined_at")
+  smallGroup    SmallGroup   @relation(fields: [smallGroupId], references: [id], onDelete: Cascade)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, smallGroupId])
+  @@map("user_small_groups")
+}
+
+model UserSubDepartment {
+  userId           Int             @map("user_id")
+  subDepartmentId  Int             @map("sub_department_id")
+  joinedAt         DateTime        @default(now()) @map("joined_at")
+  subDepartment    SubDepartment   @relation(fields: [subDepartmentId], references: [id], onDelete: Cascade)
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, subDepartmentId])
+  @@map("user_sub_departments")
+}
+
+model User {
+  id                                                 Int                    @id @default(autoincrement())
+  email                                              String                 @unique
+  passwordHash                                       String                 @map("password_hash")
+  firstName                                          String                 @map("first_name")
+  lastName                                           String                 @map("last_name")
+  username                                           String?                @unique
+  phone                                              String?
+  dateOfBirth                                      DateTime?              @map("date_of_birth")
+  gender                                             String?
+  maritalStatus                                      String?                @map("marital_status")
+  role                                               Role                   @default(MEMBER)
+  profilePicture                                     String?                @map("profile_picture")
+  isActive                                           Boolean                @default(true) @map("is_active")
+  createdAt                                          DateTime               @default(now()) @map("created_at")
+  updatedAt                                          DateTime               @updatedAt @map("updated_at")
+  createdBy                                          Int?                   @map("created_by")
+
+  markedAttendance                                   Attendance[]           @relation("attendance_marked_byToUser")
+  attendance                                         Attendance[]           @relation("attendance_user_idToUser")
+  chatMessages                                      ChatMessage[]
+  chatParticipants                                  ChatParticipant[]
+  comments                                           Comment[]
+  communities                                        Community[]
+  headDepartments                                    Department[]           @relation("department_head")
+  assistantHeadDepartments                           Department[]           @relation("department_assistant_head")
+  eventAttendees                                    EventAttendee[]
+  events                                             ChurchEvent[]
+  likes                                              Like[]
+  messageRecipients                                 MessageRecipient[]
+  messages                                           Message[]
+  prayerRequests                                    PrayerRequest[]
+  createdSermons                                     Sermon[]               @relation("sermons_created_byToUser")
+  preachedSermons                                    Sermon[]               @relation("sermons_preacher_idToUser")
+  shares                                             Share[]
+  assistantHeadSmallGroups                           SmallGroup[]           @relation("small_groups_assistant_head_idToUser")
+  headSmallGroups                                    SmallGroup[]           @relation("small_groups_head_idToUser")
+  headSubDepartments                                 SubDepartment[]        @relation("sub_department_head")
+  assistantHeadSubDepartments                        SubDepartment[]        @relation("sub_department_assistant_head")
+  testimonies                                        Testimony[]
+  userCommunities                                   UserCommunity[]
+  userDepartments                                   UserDepartment[]
+  userEvents                                        UserEvent[]
+  userSmallGroups                                   UserSmallGroup[]
+  userSubDepartments                               UserSubDepartment[]
+  creator                                            User?                  @relation("UserToUser", fields: [createdBy], references: [id])
+  createdUsers                                       User[]                 @relation("UserToUser")
+  weeklyConfessions                                 WeeklyConfession[]
+
+  @@map("users")
+}
+
+model WeeklyConfession {
+  id              Int      @id @default(autoincrement())
+  confessionText  String   @map("confession_text")
+  weekStartDate   DateTime @map("week_start_date")
+  weekEndDate     DateTime @map("week_end_date")
+  createdAt       DateTime @default(now()) @map("created_at")
+  createdBy       Int      @map("created_by")
+  creator         User     @relation(fields: [createdBy], references: [id])
+
+  @@map("weekly_confessions")
+}
+
+enum Day {
+  Monday
+  Tuesday
+  Wednesday
+  Thursday
+  Friday
+  Saturday
+  Sunday
+  Weekdays
+  Weekends
+}
+
+enum EventType {
+  Service
+  Concert
+  Outreach
+  Conference
+  Fellowship
+  Other
+}
+
+enum MonthlyOccurrence {
+  FIRST
+  SECOND
+  THIRD
+  FOURTH
+  LAST
+}
+
+enum RecipientType {
+  all
+  department
+  sub_department
+  community
+  small_group
+  individual
+}
+
+enum RecurrenceType {
+  WEEKLY
+  MONTHLY
+}
+
+enum Role {
+  ADMIN
+  PASTOR
+  DEPT_HEAD
+  ASSISTANT_DEPT_HEAD
+  SUB_DEPT_HEAD
+  ASSISTANT_SUB_DEPT_HEAD
+  COMMUNITY_HEAD
+  SMALL_GROUP_HEAD
+  ASSISTANT_SMALL_GROUP_HEAD
+  MEMBER
+  VISITOR
+}
+
+enum ServiceType {
+  Sunday_Service  @map("Sunday Service")
+  Midweek_Service @map("Midweek Service")
+  Small_Group     @map("Small Group")
+  Event
+  Other
+}
+
+enum UserEventType {
+  birthday
+  anniversary
+}
